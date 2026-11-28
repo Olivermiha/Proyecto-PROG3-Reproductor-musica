@@ -1,7 +1,12 @@
+package main;
+
 import java.util.ArrayList;
 import java.util.List;
 
 import javax.swing.SwingUtilities;
+
+import domain.Cancion;
+import gui.VentanaRegistro;
 
 public class Main {
 

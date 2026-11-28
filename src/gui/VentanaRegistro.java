@@ -1,3 +1,5 @@
+package gui;
+
 import java.awt.BorderLayout;
 import java.awt.Font;
 import java.awt.GridLayout;
@@ -15,6 +17,10 @@ import javax.swing.JPanel;
 import javax.swing.JRadioButton;
 import javax.swing.JTextField;
 import javax.swing.SwingConstants;
+
+import domain.Cancion;
+import domain.TipoCuenta;
+import domain.Usuario;
 
 public class VentanaRegistro extends JFrame {
     private static final long serialVersionUID = 1L;
