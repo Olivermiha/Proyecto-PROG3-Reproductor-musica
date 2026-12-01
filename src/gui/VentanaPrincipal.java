@@ -1,84 +1,144 @@
 package gui;
 
-import domain.Cancion;
-import domain.TipoCuenta;
-import domain.Usuario;
-
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
+import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
+import java.awt.Font;
 import java.awt.GridLayout;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import javax.swing.BorderFactory;
+import javax.swing.ButtonGroup;
+import javax.swing.ImageIcon;
 import javax.swing.JButton;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
-import javax.swing.JProgressBar;
+import javax.swing.JToggleButton;
 import javax.swing.SwingConstants;
-import javax.swing.Timer;
+
+import db.GestorBD;
+import domain.Biblioteca;
+import domain.Cancion;
+import domain.TipoCuenta;
+import domain.Usuario;
+import gui.componentes.PanelReproductor;
+import gui.paneles.PanelArtista;
+import gui.paneles.PanelCanciones;
+import gui.paneles.PanelEstadisticas;
+import gui.paneles.PanelInicio;
+import player.Reproductor;
+import player.ReproductorListener;
+import util.Recomendador;
 
 
-/** Ventana principal: barra superior, menú lateral, contenido central y reproductor abajo. */
-public class VentanaPrincipal extends JFrame {
+public class VentanaPrincipal extends JFrame implements AccionesCancion {
     private static final long serialVersionUID = 1L;
 
-    private static final String PANEL_INICIO = "inicio";
-    private static final String PANEL_CANCIONES = "canciones";
-    private static final String PANEL_LISTAS = "listas";
+    private static final String PANEL_INICIO = "Inicio";
+    private static final String PANEL_CANCIONES = "Canciones";
+    private static final String PANEL_ARTISTAS = "Artistas";
+    private static final String PANEL_ESTADISTICAS = "Estadísticas";
 
-    private Usuario usuario;
-    private List<Cancion> canciones;
+    private static final int NUM_RECOMENDADAS = 10;
+
+    private final transient Usuario usuario;
+    private final transient Biblioteca biblioteca;
+    private final transient GestorBD gestorBD;
+    private final transient Reproductor reproductor = new Reproductor();
 
     private JPanel panelContenido;
     private CardLayout cardLayout;
+    private final Map<String, JToggleButton> botonesMenu = new LinkedHashMap<>();
+
+    private PanelInicio panelInicio;
+    private PanelCanciones panelCanciones;
+    private PanelArtista panelArtista;
+    private PanelEstadisticas panelEstadisticas;
 
     private JLabel lblCuenta;
     private JButton btnCambiarPlan;
 
-    // Reproductor
-    private JLabel lblCancionActual;
-    private JButton btnPlayPausa;
-    private JProgressBar barraProgreso;
-    private Timer temporizador;       // Timer de Swing: simula el avance de la canción
-    private Cancion cancionActual;
-    private int segundosActuales;
-
-    public VentanaPrincipal(Usuario usuario, List<Cancion> canciones) {
+    public VentanaPrincipal(Usuario usuario, Biblioteca biblioteca, GestorBD gestorBD) {
         this.usuario = usuario;
-        this.canciones = canciones;
+        this.biblioteca = biblioteca;
+        this.gestorBD = gestorBD;
 
-        setTitle("Simulador de música");
-        setSize(900, 600);
-        setMinimumSize(new Dimension(700, 450));
-        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        setTitle("REPRODUCTOR DE MÚSICA");
+        setSize(1000, 650);
+        setMinimumSize(new Dimension(850, 520));
+        setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);   // se cierra en salir()
         setLocationRelativeTo(null);
         setLayout(new BorderLayout());
+        ImageIcon im = new ImageIcon("images/play.jpg");
+        setIconImage(im.getImage());
 
         add(crearBarraSuperior(), BorderLayout.NORTH);
         add(crearMenuLateral(), BorderLayout.WEST);
         add(crearContenidoCentral(), BorderLayout.CENTER);
-        add(crearReproductor(), BorderLayout.SOUTH);
+        add(new PanelReproductor(reproductor), BorderLayout.SOUTH);
 
-        crearTemporizador();
+        // Cada canción que empieza a sonar se apunta en el historial del usuario y en la BD
+        reproductor.addListener(new ReproductorListener() {
+            @Override
+            public void cancionCambiada(Cancion cancion) {
+                if (cancion != null) {
+                    gestorBD.insertarReproduccion(usuario, usuario.registrarReproduccion(cancion));
+                }
+            }
+
+            @Override
+            public void progresoCambiado(int segundos, int duracion) {
+            }
+
+            @Override
+            public void estadoCambiado(boolean reproduciendo) {
+            }
+        });
+
+        addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowClosing(WindowEvent e) {
+                salir();
+            }
+        });
+
+        mostrar(PANEL_INICIO);
     }
+
 
     private JPanel crearBarraSuperior() {
         JPanel barra = new JPanel(new BorderLayout());
-        barra.setBorder(BorderFactory.createEmptyBorder(8, 15, 8, 15));
+        barra.setBackground(Estilo.COLOR_BARRA);
+        barra.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(0, 0, 1, 0, Estilo.COLOR_SEPARADOR),
+                BorderFactory.createEmptyBorder(10, 15, 10, 15)));
 
-        JLabel lblTitulo = new JLabel("Simulador de música");
-        lblTitulo.setFont(lblTitulo.getFont().deriveFont(18f));
+        JLabel lblTitulo = new JLabel("♫ Simulador de música");
+        lblTitulo.setFont(lblTitulo.getFont().deriveFont(Font.BOLD, 18f));
+        lblTitulo.setForeground(Color.WHITE);
 
         JPanel derecha = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        derecha.setOpaque(false);
         lblCuenta = new JLabel();
-        btnCambiarPlan = new JButton();
+        lblCuenta.setForeground(Color.WHITE);
+        btnCambiarPlan = Estilo.crearBoton("");
         btnCambiarPlan.addActionListener(e -> cambiarPlan());
+        JButton btnCerrarSesion = Estilo.crearBoton("Cerrar sesión");
+        btnCerrarSesion.addActionListener(e -> cerrarSesion());
+        JButton btnEliminarCuenta = Estilo.crearBoton("Eliminar cuenta");
+        btnEliminarCuenta.addActionListener(e -> eliminarCuenta());
         derecha.add(lblCuenta);
         derecha.add(btnCambiarPlan);
+        derecha.add(btnCerrarSesion);
+        derecha.add(btnEliminarCuenta);
 
         barra.add(lblTitulo, BorderLayout.WEST);
         barra.add(derecha, BorderLayout.EAST);
@@ -88,114 +148,80 @@ public class VentanaPrincipal extends JFrame {
 
     private JPanel crearMenuLateral() {
         JPanel menu = new JPanel(new GridLayout(0, 1, 5, 5));
+        menu.setOpaque(false);
         menu.setBorder(BorderFactory.createEmptyBorder(15, 10, 15, 10));
-        menu.setPreferredSize(new Dimension(160, 0));
 
-        JButton btnInicio = new JButton("Inicio");
-        JButton btnCanciones = new JButton("Canciones");
-        JButton btnListas = new JButton("Mis listas");
+        ButtonGroup grupo = new ButtonGroup();
+        for (String nombre : new String[] { PANEL_INICIO, PANEL_CANCIONES, PANEL_ARTISTAS, PANEL_ESTADISTICAS }) {
+            JToggleButton boton = crearBotonMenu(nombre);
+            grupo.add(boton);
+            menu.add(boton);
+            botonesMenu.put(nombre, boton);
+        }
 
-        btnInicio.addActionListener(e -> cardLayout.show(panelContenido, PANEL_INICIO));
-        btnCanciones.addActionListener(e -> cardLayout.show(panelContenido, PANEL_CANCIONES));
-        btnListas.addActionListener(e -> cardLayout.show(panelContenido, PANEL_LISTAS));
-
-        menu.add(btnInicio);
-        menu.add(btnCanciones);
-        menu.add(btnListas);
-
-        // Para que los botones no se estiren hasta abajo
         JPanel contenedor = new JPanel(new BorderLayout());
+        contenedor.setBackground(Estilo.COLOR_MENU);
+        contenedor.setPreferredSize(new Dimension(170, 0));
+        contenedor.setBorder(BorderFactory.createMatteBorder(0, 0, 0, 1, Estilo.COLOR_SEPARADOR));
         contenedor.add(menu, BorderLayout.NORTH);
         return contenedor;
+    }
+
+    private JToggleButton crearBotonMenu(String panel) {
+        JToggleButton boton = new JToggleButton(panel);
+        boton.setHorizontalAlignment(SwingConstants.LEFT);
+        boton.setFocusPainted(false);
+        boton.setPreferredSize(new Dimension(0, 34));
+        boton.addActionListener(e -> mostrar(panel));
+        return boton;
     }
 
     private JPanel crearContenidoCentral() {
         cardLayout = new CardLayout();
         panelContenido = new JPanel(cardLayout);
 
-        panelContenido.add(new PanelInicio(usuario, canciones, this::reproducir), PANEL_INICIO);
-        panelContenido.add(new PanelCanciones(canciones, this::reproducir), PANEL_CANCIONES);
-        panelContenido.add(crearPanelProvisional("Aquí irán tus listas de reproducción"), PANEL_LISTAS);
+        panelInicio = new PanelInicio(usuario, recomendaciones(), this);
+        panelCanciones = new PanelCanciones(biblioteca.getCanciones(), this);
+        panelArtista = new PanelArtista(biblioteca, this);
+        panelEstadisticas = new PanelEstadisticas(usuario, this::borrarHistorial);
 
+        panelContenido.add(panelInicio, PANEL_INICIO);
+        panelContenido.add(panelCanciones, PANEL_CANCIONES);
+        panelContenido.add(panelArtista, PANEL_ARTISTAS);
+        panelContenido.add(panelEstadisticas, PANEL_ESTADISTICAS);
         return panelContenido;
     }
 
-    private JPanel crearPanelProvisional(String texto) {
-        JPanel panel = new JPanel(new BorderLayout());
-        panel.add(new JLabel(texto, SwingConstants.CENTER), BorderLayout.CENTER);
-        return panel;
+    /** Cambia de pantalla, marca el botón del menú y refresca los datos que puedan haber cambiado. */
+    private void mostrar(String panel) {
+        if (panel.equals(PANEL_INICIO)) {
+            panelInicio.actualizar(recomendaciones());
+        } else if (panel.equals(PANEL_ESTADISTICAS)) {
+            panelEstadisticas.refrescar();
+        }
+        botonesMenu.get(panel).setSelected(true);
+        cardLayout.show(panelContenido, panel);
     }
 
-    private JPanel crearReproductor() {
-        JPanel reproductor = new JPanel(new BorderLayout(10, 5));
-        reproductor.setBorder(BorderFactory.createEmptyBorder(8, 15, 8, 15));
-
-        lblCancionActual = new JLabel("Ninguna canción en reproducción");
-        lblCancionActual.setPreferredSize(new Dimension(300, 25));
-
-        btnPlayPausa = new JButton("▶");
-        btnPlayPausa.addActionListener(e -> alternarPlayPausa());
-
-        barraProgreso = new JProgressBar(0, 100);
-        barraProgreso.setStringPainted(true);
-        barraProgreso.setString("0:00");
-
-        reproductor.add(lblCancionActual, BorderLayout.WEST);
-        reproductor.add(barraProgreso, BorderLayout.CENTER);
-        reproductor.add(btnPlayPausa, BorderLayout.EAST);
-        return reproductor;
+    private List<Cancion> recomendaciones() {
+        return Recomendador.recomendar(biblioteca, usuario.getHistorial(), NUM_RECOMENDADAS);
     }
 
-    // ---------- Lógica del reproductor ----------
-
-    private void crearTemporizador() {
-        temporizador = new Timer(1000, e -> {
-            segundosActuales++;
-            barraProgreso.setValue(segundosActuales);
-            barraProgreso.setString(String.format("%d:%02d", segundosActuales / 60, segundosActuales % 60));
-            if (segundosActuales >= cancionActual.getDuracionSegundos()) {
-                temporizador.stop();
-                btnPlayPausa.setText("▶");
-                segundosActuales = 0;
-                barraProgreso.setValue(0);
-            }
-        });
-    }
-
-    private void reproducir(Cancion cancion) {
-        // En el plan Free se avisa de que hay anuncios
+    @Override
+    public void reproducir(List<Cancion> contexto, Cancion cancion) {
         if (!usuario.esPremium()) {
             JOptionPane.showMessageDialog(this,
                     "Anuncio: ¡Hazte Premium para escuchar sin interrupciones!",
                     "Plan Free", JOptionPane.INFORMATION_MESSAGE);
         }
-        temporizador.stop();
-        cancionActual = cancion;
-        segundosActuales = 0;
-        barraProgreso.setMaximum(cancion.getDuracionSegundos());
-        barraProgreso.setValue(0);
-        barraProgreso.setString("0:00");
-        lblCancionActual.setText(cancion.getTitulo() + " - " + cancion.getArtista());
-        btnPlayPausa.setText("⏸");
-        temporizador.start();
+        reproductor.reproducir(contexto, cancion);
     }
 
-    private void alternarPlayPausa() {
-        if (cancionActual == null) {
-            JOptionPane.showMessageDialog(this, "Selecciona primero una canción en la pantalla de inicio.",
-                    "Sin canción", JOptionPane.WARNING_MESSAGE);
-            return;
-        }
-        if (temporizador.isRunning()) {
-            temporizador.stop();
-            btnPlayPausa.setText("▶");
-        } else {
-            temporizador.start();
-            btnPlayPausa.setText("⏸");
-        }
+    @Override
+    public void verArtista(String nombreArtista) {
+        panelArtista.mostrarArtista(nombreArtista);
+        mostrar(PANEL_ARTISTAS);
     }
-
-    // ---------- Gestión de la cuenta ----------
 
     private void cambiarPlan() {
         boolean haciaPremium = !usuario.esPremium();
@@ -206,10 +232,12 @@ public class VentanaPrincipal extends JFrame {
                 JOptionPane.YES_NO_OPTION);
         if (respuesta == JOptionPane.YES_OPTION) {
             usuario.setTipoCuenta(haciaPremium ? TipoCuenta.PREMIUM : TipoCuenta.FREE);
+            if (!gestorBD.actualizarTipoCuenta(usuario)) {
+                JOptionPane.showMessageDialog(this, "No se pudo guardar el cambio de plan en la base de datos.",
+                        "Error", JOptionPane.ERROR_MESSAGE);
+            }
             actualizarTextoCuenta();
-            // Reconstruimos la pantalla de inicio para que muestre el nuevo plan
-            panelContenido.add(new PanelInicio(usuario, canciones, this::reproducir), PANEL_INICIO);
-            cardLayout.show(panelContenido, PANEL_INICIO);
+            mostrar(PANEL_INICIO);
         }
     }
 
@@ -217,4 +245,69 @@ public class VentanaPrincipal extends JFrame {
         lblCuenta.setText(usuario.getNombre() + " | " + usuario.getTipoCuenta().getNombre());
         btnCambiarPlan.setText(usuario.esPremium() ? "Pasar a Free" : "Hazte Premium");
     }
+
+    private void cerrarSesion() {
+        int respuesta = JOptionPane.showConfirmDialog(this, "¿Quieres cerrar la sesión?", "Cerrar sesión",
+                JOptionPane.YES_NO_OPTION);
+        if (respuesta == JOptionPane.YES_OPTION) {
+            terminar();
+            dispose();
+            new VentanaLogin(gestorBD, biblioteca).setVisible(true);
+        }
+    }
+
+    /** Borra la cuenta de la BD (y su historial, por el ON DELETE CASCADE) y vuelve al login. */
+    private void eliminarCuenta() {
+        int respuesta = JOptionPane.showConfirmDialog(this,
+                "¿Seguro que quieres eliminar la cuenta \"" + usuario.getNombre() + "\"?\n"
+                + "Se borrarán también todo tu historial y tus estadísticas.\n"
+                + "Esta acción no se puede deshacer.",
+                "Eliminar cuenta", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+        if (respuesta != JOptionPane.YES_OPTION) {
+            return;
+        }
+        if (!gestorBD.eliminarUsuario(usuario)) {
+            JOptionPane.showMessageDialog(this, "No se pudo eliminar la cuenta de la base de datos.",
+                    "Error", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+        terminar();
+        dispose();
+        JOptionPane.showMessageDialog(null, "La cuenta se ha eliminado.");
+        new VentanaLogin(gestorBD, biblioteca).setVisible(true);
+    }
+
+    /** Borra el historial del usuario en la BD y en memoria (botón de la pantalla Estadísticas). */
+    private void borrarHistorial() {
+        int respuesta = JOptionPane.showConfirmDialog(this,
+                "¿Quieres borrar todo tu historial de reproducciones?\n"
+                + "Las estadísticas y las recomendaciones volverán a empezar de cero.",
+                "Borrar historial", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+        if (respuesta != JOptionPane.YES_OPTION) {
+            return;
+        }
+        int borradas = gestorBD.borrarHistorial(usuario);
+        if (borradas < 0) {
+            JOptionPane.showMessageDialog(this, "No se pudo borrar el historial de la base de datos.",
+                    "Error", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+        usuario.vaciarHistorial();
+        panelEstadisticas.refrescar();
+        panelInicio.actualizar(recomendaciones());
+        JOptionPane.showMessageDialog(this, "Se han borrado " + borradas + " reproducciones.");
+    }
+
+    private void salir() {
+        terminar();
+        dispose();
+        System.exit(0);
+    }
+
+    //Para el reproductor y el hilo de carga de canciones. 
+    private void terminar() {
+        reproductor.detener();
+        panelCanciones.detenerCarga();
+    }
 }
+
