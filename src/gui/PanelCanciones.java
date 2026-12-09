@@ -1,6 +1,4 @@
-package gui;
-
-import domain.Cancion;
+package gui.paneles;
 
 import java.awt.BorderLayout;
 import java.awt.Color;
@@ -15,7 +13,6 @@ import java.awt.event.MouseMotionAdapter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
-import java.util.function.Consumer;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -30,23 +27,22 @@ import javax.swing.ListSelectionModel;
 import javax.swing.SwingUtilities;
 import javax.swing.table.TableCellRenderer;
 
-//IAG (herramienta: Claude)
-//ADAPTADO: estructura de la tabla y del hilo tomada de la solución del examen parcial 2026-27
-//(VentanaSolicitudesSolucion y VentanaPreparacionSolucion) y de las prácticas Swing 4 y 5
+import domain.Cancion;
+import gui.AccionesCancion;
+import gui.MenuCancion;
+import gui.modelos.CancionesTableModel;
 
-/**
- * Pantalla de canciones: tabla con todas las canciones, buscador por teclado
- * y un hilo que simula la carga de la biblioteca.
- */
+ // Pantalla de canciones: tabla con todas las canciones, buscador por teclado y un hilo que simula la carga de la biblioteca.
+ 
 public class PanelCanciones extends JPanel {
     private static final long serialVersionUID = 1L;
 
-    private static final Color COLOR_PAR = new Color(250, 249, 249);
-    private static final Color COLOR_IMPAR = new Color(235, 242, 250);
+    private static final Color COLOR_PAR = new Color(247, 250, 245);
+    private static final Color COLOR_IMPAR = new Color(230, 244, 228);
 
-    private final List<Cancion> origen;                 // canciones que hay que cargar
-    private final List<Cancion> cargadas = new ArrayList<>(); // canciones ya cargadas por el hilo
-    private final Consumer<Cancion> alSeleccionar;
+    private final transient List<Cancion> origen;                 // canciones que hay que cargar
+    private final transient List<Cancion> cargadas = new ArrayList<>(); // canciones ya cargadas por el hilo
+    private final transient AccionesCancion acciones;
 
     private CancionesTableModel modelo;
     private JTable tabla;
@@ -56,16 +52,13 @@ public class PanelCanciones extends JPanel {
     private JButton btnCargar = new JButton("Cargar canciones");
     private JButton btnPausar = new JButton("Pausar");
 
-    private int filaRaton = -1;     // fila sobre la que está el ratón (-1 = ninguna)
-    private HiloCarga hilo;
+    private int filaRaton = -1;
+    private transient HiloCarga hilo;
 
-    /**
-     * @param canciones     canciones de la biblioteca
-     * @param alSeleccionar acción a ejecutar al reproducir una canción
-     */
-    public PanelCanciones(List<Cancion> canciones, Consumer<Cancion> alSeleccionar) {
+
+    public PanelCanciones(List<Cancion> canciones, AccionesCancion acciones) {
         this.origen = canciones;
-        this.alSeleccionar = alSeleccionar;
+        this.acciones = acciones;
 
         setLayout(new BorderLayout(10, 10));
         setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
@@ -86,7 +79,6 @@ public class PanelCanciones extends JPanel {
         buscador.add(new JLabel("Buscar: "));
         buscador.add(txtBuscar);
 
-        // Evento de teclado: se filtra la tabla cada vez que se escribe en el buscador
         txtBuscar.addKeyListener(new KeyAdapter() {
             @Override
             public void keyReleased(KeyEvent e) {
@@ -115,18 +107,20 @@ public class PanelCanciones extends JPanel {
         tabla.getColumnModel().getColumn(1).setPreferredWidth(200);
         tabla.getColumnModel().getColumn(2).setPreferredWidth(80);
 
-        // Renderer de la cabecera: texto en negrita y misma alineación que los datos
         tabla.getTableHeader().setDefaultRenderer((table, value, isSelected, hasFocus, row, column) -> {
             JLabel result = new JLabel(value.toString());
             result.setFont(result.getFont().deriveFont(Font.BOLD));
             result.setHorizontalAlignment(column == 2 ? JLabel.CENTER : JLabel.LEFT);
+            // Mismo margen que las celdas y una línea inferior que separa cabecera y datos
+            result.setBorder(BorderFactory.createCompoundBorder(
+                    BorderFactory.createMatteBorder(0, 0, 1, 0, new Color(210, 214, 220)),
+                    BorderFactory.createEmptyBorder(0, 6, 0, 6)));
             result.setBackground(table.getTableHeader().getBackground());
             result.setForeground(table.getTableHeader().getForeground());
             result.setOpaque(true);
             return result;
         });
 
-        // Renderer del contenido: filas alternas, fila del ratón resaltada y texto buscado marcado
         TableCellRenderer rendererContenido = (table, value, isSelected, hasFocus, row, column) -> {
             JLabel celda = new JLabel();
             String texto = value.toString();
@@ -152,10 +146,8 @@ public class PanelCanciones extends JPanel {
             return celda;
         };
 
-        // Asignamos el renderer al contenido de la tabla
         tabla.setDefaultRenderer(Object.class, rendererContenido);
 
-        // Eventos de ratón: doble clic para reproducir y resaltar la fila bajo el ratón
         tabla.addMouseListener(new MouseAdapter() {
             @Override
             public void mouseClicked(MouseEvent e) {
@@ -174,12 +166,15 @@ public class PanelCanciones extends JPanel {
         tabla.addMouseMotionListener(new MouseMotionAdapter() {
             @Override
             public void mouseMoved(MouseEvent e) {
-                filaRaton = tabla.rowAtPoint(e.getPoint());
-                tabla.repaint();
+
+                int fila = tabla.rowAtPoint(e.getPoint());
+                if (fila != filaRaton) {
+                    filaRaton = fila;
+                    tabla.repaint();
+                }
             }
         });
 
-        // Evento de teclado en la tabla: ENTER reproduce la canción seleccionada
         tabla.addKeyListener(new KeyAdapter() {
             @Override
             public void keyPressed(KeyEvent e) {
@@ -189,6 +184,9 @@ public class PanelCanciones extends JPanel {
                 }
             }
         });
+
+        // Clic derecho: reproducir, añadir a lista, ir al artista
+        MenuCancion.instalarMenu(tabla, modelo, acciones);
 
         return new JScrollPane(tabla);
     }
@@ -209,7 +207,6 @@ public class PanelCanciones extends JPanel {
         return panel;
     }
 
-    // ---------- Lógica de la tabla ----------
 
     private void reproducirSeleccionada() {
         int fila = tabla.getSelectedRow();
@@ -218,10 +215,10 @@ public class PanelCanciones extends JPanel {
                     "Sin canción", JOptionPane.WARNING_MESSAGE);
             return;
         }
-        alSeleccionar.accept(modelo.getCancion(fila));
+        // Las canciones visibles en la tabla quedan en la cola
+        acciones.reproducir(modelo.getCanciones(), modelo.getCancion(fila));
     }
 
-    /** Muestra solo las canciones cargadas cuyo título o artista contienen el texto del buscador. */
     private void filtrar() {
         String filtro = txtBuscar.getText().trim().toLowerCase();
         List<Cancion> visibles = new ArrayList<>();
@@ -236,7 +233,6 @@ public class PanelCanciones extends JPanel {
         modelo.setCanciones(visibles);
     }
 
-    /** Devuelve el texto en HTML con la parte que coincide con el filtro resaltada. */
     private String resaltar(String texto, String filtro) {
         int inicio = texto.toLowerCase().indexOf(filtro.toLowerCase());
         if (inicio == -1) {
@@ -244,11 +240,10 @@ public class PanelCanciones extends JPanel {
         }
         int fin = inicio + filtro.length();
         return "<html>" + texto.substring(0, inicio)
-                + "<strong style='color:yellow; background-color:blue'>" + texto.substring(inicio, fin) + "</strong>"
+                + "<strong style='color:black; background-color:orange'>" + texto.substring(inicio, fin) + "</strong>"
                 + texto.substring(fin) + "</html>";
     }
 
-    // ---------- Hilo de carga ----------
 
     private void iniciarCarga() {
         if (!cargadas.isEmpty()) {
@@ -277,7 +272,6 @@ public class PanelCanciones extends JPanel {
         }
     }
 
-    /** Hilo que simula la carga (costosa) de las canciones, una a una. */
     private class HiloCarga extends Thread {
         private final List<Cancion> canciones;
         private boolean enPausa;
@@ -302,7 +296,6 @@ public class PanelCanciones extends JPanel {
                 Random random = new Random();
 
                 for (int i = 0; i < total; i++) {
-                    // El monitor es este hilo. Solo se comprueba la pausa aquí.
                     synchronized (this) {
                         while (enPausa) {
                             wait();
@@ -312,7 +305,6 @@ public class PanelCanciones extends JPanel {
                     final Cancion cancion = canciones.get(i);
                     SwingUtilities.invokeLater(() -> mostrarEstado("Cargando: " + cancion.getTitulo()));
 
-                    // Simula el tiempo de leer la canción
                     Thread.sleep(300 + random.nextInt(700));
 
                     final int porcentaje = (i + 1) * 100 / total;
@@ -346,10 +338,12 @@ public class PanelCanciones extends JPanel {
         btnPausar.setText("Pausar");
     }
 
-    /** Detiene la carga si está en marcha (por ejemplo, al cerrar la ventana). */
     public void detenerCarga() {
         if (hilo != null && hilo.isAlive()) {
             hilo.interrupt();
+        }
+    }
+}
         }
     }
 }
