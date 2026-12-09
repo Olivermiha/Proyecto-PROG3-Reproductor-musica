@@ -33,6 +33,7 @@ import gui.componentes.PanelReproductor;
 import gui.paneles.PanelArtista;
 import gui.paneles.PanelCanciones;
 import gui.paneles.PanelEstadisticas;
+import gui.paneles.PanelGeneros;
 import gui.paneles.PanelInicio;
 import player.Reproductor;
 import player.ReproductorListener;
@@ -46,6 +47,7 @@ public class VentanaPrincipal extends JFrame implements AccionesCancion {
     private static final String PANEL_CANCIONES = "Canciones";
     private static final String PANEL_ARTISTAS = "Artistas";
     private static final String PANEL_ESTADISTICAS = "Estadísticas";
+    private static final String PANEL_GENEROS = "Géneros";
 
     private static final int NUM_RECOMENDADAS = 10;
 
@@ -62,6 +64,7 @@ public class VentanaPrincipal extends JFrame implements AccionesCancion {
     private PanelCanciones panelCanciones;
     private PanelArtista panelArtista;
     private PanelEstadisticas panelEstadisticas;
+    private PanelGeneros panelGeneros;
 
     private JLabel lblCuenta;
     private JButton btnCambiarPlan;
@@ -152,7 +155,7 @@ public class VentanaPrincipal extends JFrame implements AccionesCancion {
         menu.setBorder(BorderFactory.createEmptyBorder(15, 10, 15, 10));
 
         ButtonGroup grupo = new ButtonGroup();
-        for (String nombre : new String[] { PANEL_INICIO, PANEL_CANCIONES, PANEL_ARTISTAS, PANEL_ESTADISTICAS }) {
+        for (String nombre : new String[] { PANEL_INICIO, PANEL_CANCIONES, PANEL_ARTISTAS, PANEL_ESTADISTICAS, PANEL_GENEROS }) {
             JToggleButton boton = crearBotonMenu(nombre);
             grupo.add(boton);
             menu.add(boton);
@@ -184,15 +187,17 @@ public class VentanaPrincipal extends JFrame implements AccionesCancion {
         panelCanciones = new PanelCanciones(biblioteca.getCanciones(), this);
         panelArtista = new PanelArtista(biblioteca, this);
         panelEstadisticas = new PanelEstadisticas(usuario, this::borrarHistorial);
+        panelGeneros = new PanelGeneros(biblioteca.getCanciones(), this);
 
         panelContenido.add(panelInicio, PANEL_INICIO);
         panelContenido.add(panelCanciones, PANEL_CANCIONES);
         panelContenido.add(panelArtista, PANEL_ARTISTAS);
         panelContenido.add(panelEstadisticas, PANEL_ESTADISTICAS);
+        panelContenido.add(panelGeneros, PANEL_GENEROS);
         return panelContenido;
     }
 
-    /** Cambia de pantalla, marca el botón del menú y refresca los datos que puedan haber cambiado. */
+    //Cambia de pantalla, marca el botón del menú y refresca los datos que puedan haber cambiado. 
     private void mostrar(String panel) {
         if (panel.equals(PANEL_INICIO)) {
             panelInicio.actualizar(recomendaciones());
@@ -206,6 +211,8 @@ public class VentanaPrincipal extends JFrame implements AccionesCancion {
     private List<Cancion> recomendaciones() {
         return Recomendador.recomendar(biblioteca, usuario.getHistorial(), NUM_RECOMENDADAS);
     }
+
+    //AccionesCancion (las usan todos los paneles)
 
     @Override
     public void reproducir(List<Cancion> contexto, Cancion cancion) {
@@ -222,6 +229,8 @@ public class VentanaPrincipal extends JFrame implements AccionesCancion {
         panelArtista.mostrarArtista(nombreArtista);
         mostrar(PANEL_ARTISTAS);
     }
+
+    //Cuenta 
 
     private void cambiarPlan() {
         boolean haciaPremium = !usuario.esPremium();
@@ -256,7 +265,7 @@ public class VentanaPrincipal extends JFrame implements AccionesCancion {
         }
     }
 
-    /** Borra la cuenta de la BD (y su historial, por el ON DELETE CASCADE) y vuelve al login. */
+    // Borra la cuenta de la BD (y su historial, por el ON DELETE CASCADE) y vuelve al login. 
     private void eliminarCuenta() {
         int respuesta = JOptionPane.showConfirmDialog(this,
                 "¿Seguro que quieres eliminar la cuenta \"" + usuario.getNombre() + "\"?\n"
@@ -304,10 +313,9 @@ public class VentanaPrincipal extends JFrame implements AccionesCancion {
         System.exit(0);
     }
 
-    //Para el reproductor y el hilo de carga de canciones. 
+    /** Para el reproductor y el hilo de carga de canciones. */
     private void terminar() {
         reproductor.detener();
         panelCanciones.detenerCarga();
     }
 }
-
