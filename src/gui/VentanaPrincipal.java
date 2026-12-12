@@ -33,6 +33,7 @@ import gui.componentes.PanelReproductor;
 import gui.paneles.PanelArtista;
 import gui.paneles.PanelCanciones;
 import gui.paneles.PanelEstadisticas;
+import gui.paneles.PanelFavoritas;
 import gui.paneles.PanelGeneros;
 import gui.paneles.PanelInicio;
 import player.Reproductor;
@@ -48,6 +49,7 @@ public class VentanaPrincipal extends JFrame implements AccionesCancion {
     private static final String PANEL_ARTISTAS = "Artistas";
     private static final String PANEL_ESTADISTICAS = "Estadísticas";
     private static final String PANEL_GENEROS = "Géneros";
+    private static final String PANEL_FAVORITAS = "Favoritas";
 
     private static final int NUM_RECOMENDADAS = 10;
 
@@ -65,6 +67,7 @@ public class VentanaPrincipal extends JFrame implements AccionesCancion {
     private PanelArtista panelArtista;
     private PanelEstadisticas panelEstadisticas;
     private PanelGeneros panelGeneros;
+    private PanelFavoritas panelFavoritas;
 
     private JLabel lblCuenta;
     private JButton btnCambiarPlan;
@@ -155,7 +158,7 @@ public class VentanaPrincipal extends JFrame implements AccionesCancion {
         menu.setBorder(BorderFactory.createEmptyBorder(15, 10, 15, 10));
 
         ButtonGroup grupo = new ButtonGroup();
-        for (String nombre : new String[] { PANEL_INICIO, PANEL_CANCIONES, PANEL_ARTISTAS, PANEL_ESTADISTICAS, PANEL_GENEROS }) {
+        for (String nombre : new String[] { PANEL_INICIO, PANEL_CANCIONES, PANEL_ARTISTAS, PANEL_ESTADISTICAS, PANEL_GENEROS, PANEL_FAVORITAS }) {
             JToggleButton boton = crearBotonMenu(nombre);
             grupo.add(boton);
             menu.add(boton);
@@ -188,21 +191,25 @@ public class VentanaPrincipal extends JFrame implements AccionesCancion {
         panelArtista = new PanelArtista(biblioteca, this);
         panelEstadisticas = new PanelEstadisticas(usuario, this::borrarHistorial);
         panelGeneros = new PanelGeneros(biblioteca.getCanciones(), this);
+        panelFavoritas = new PanelFavoritas(usuario, this);
 
         panelContenido.add(panelInicio, PANEL_INICIO);
         panelContenido.add(panelCanciones, PANEL_CANCIONES);
         panelContenido.add(panelArtista, PANEL_ARTISTAS);
         panelContenido.add(panelEstadisticas, PANEL_ESTADISTICAS);
         panelContenido.add(panelGeneros, PANEL_GENEROS);
+        panelContenido.add(panelFavoritas, PANEL_FAVORITAS);
         return panelContenido;
     }
 
-    //Cambia de pantalla, marca el botón del menú y refresca los datos que puedan haber cambiado. 
+    // Cambia de pantalla, marca el botón del menú y refresca los datos que puedan haber cambiado. 
     private void mostrar(String panel) {
         if (panel.equals(PANEL_INICIO)) {
             panelInicio.actualizar(recomendaciones());
         } else if (panel.equals(PANEL_ESTADISTICAS)) {
             panelEstadisticas.refrescar();
+        } else if (panel.equals(PANEL_FAVORITAS)) {
+            panelFavoritas.refrescar();
         }
         botonesMenu.get(panel).setSelected(true);
         cardLayout.show(panelContenido, panel);
@@ -212,8 +219,7 @@ public class VentanaPrincipal extends JFrame implements AccionesCancion {
         return Recomendador.recomendar(biblioteca, usuario.getHistorial(), NUM_RECOMENDADAS);
     }
 
-    //AccionesCancion (las usan todos los paneles)
-
+    //AccionesCancion
     @Override
     public void reproducir(List<Cancion> contexto, Cancion cancion) {
         if (!usuario.esPremium()) {
@@ -231,7 +237,6 @@ public class VentanaPrincipal extends JFrame implements AccionesCancion {
     }
 
     //Cuenta 
-
     private void cambiarPlan() {
         boolean haciaPremium = !usuario.esPremium();
         String mensaje = haciaPremium
@@ -286,7 +291,7 @@ public class VentanaPrincipal extends JFrame implements AccionesCancion {
         new VentanaLogin(gestorBD, biblioteca).setVisible(true);
     }
 
-    /** Borra el historial del usuario en la BD y en memoria (botón de la pantalla Estadísticas). */
+    // Borra el historial del usuario en la BD y en memoria (botón de la pantalla Estadísticas). 
     private void borrarHistorial() {
         int respuesta = JOptionPane.showConfirmDialog(this,
                 "¿Quieres borrar todo tu historial de reproducciones?\n"
