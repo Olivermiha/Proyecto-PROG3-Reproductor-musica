@@ -6,7 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/
+/*
  * Une un Usuario con una Cancion: cuántas veces la ha escuchado y cuándo fue la última vez.
  * Sirve para saber las canciones favoritas de cada usuario.
  */
