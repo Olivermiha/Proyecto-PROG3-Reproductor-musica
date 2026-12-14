@@ -116,14 +116,16 @@ public class GestorBD {
     }
 
     /**
-     * La primera vez (tabla de canciones vacía) mete las canciones de prueba,
-     * y añade los usuarios de prueba que todavía no existan.
+     * Solo la primera vez (base de datos recién creada, sin canciones) mete las
+     * canciones y los usuarios de prueba. Así, si alguien elimina su cuenta
+     * (aunque sea un usuario de prueba), no vuelve a aparecer al reiniciar.
      */
     public void inicializarDatos(List<Cancion> canciones, List<Usuario> usuarios) {
-        if (contarCanciones() == 0) {
-            insertarCanciones(canciones);
-            System.out.format("- Insertadas %d canciones de prueba%n", canciones.size());
+        if (contarCanciones() > 0) {
+            return;   // ya estaba inicializada
         }
+        insertarCanciones(canciones);
+        System.out.format("- Insertadas %d canciones de prueba%n", canciones.size());
         for (Usuario u : usuarios) {
             if (!existeUsuario(u.getNombre())) {
                 insertarUsuario(u);
